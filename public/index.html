@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>文件管理</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: #0f172a; color: #e2e8f0; min-height: 100vh; padding: 24px; }
+    .container { max-width: 960px; margin: 0 auto; }
+    h1 { font-size: 20px; margin-bottom: 20px; display: flex; align-items: center; justify-content: space-between; }
+    .logout { background: transparent; border: 1px solid #475569; color: #94a3b8; padding: 4px 12px; font-size: 12px; }
+    .logout:hover { color: #f87171; border-color: #7f1d1d; }
+    .card { background: #1e293b; border: 1px solid #334155; border-radius: 10px; padding: 20px; margin-bottom: 20px; }
+    label { display: block; font-size: 13px; color: #94a3b8; margin-bottom: 6px; }
+    input[type="password"], input[type="text"] { width: 100%; padding: 8px 10px; border-radius: 6px; border: 1px solid #475569; background: #0f172a; color: #e2e8f0; font-size: 14px; }
+    #dropzone { border: 2px dashed #475569; border-radius: 8px; padding: 40px 20px; text-align: center; color: #94a3b8; cursor: pointer; transition: all .2s; }
+    #dropzone.dragover { border-color: #38bdf8; color: #38bdf8; background: rgba(56,189,248,.08); }
+    #dropzone strong { display: block; font-size: 15px; color: #cbd5e1; margin-bottom: 4px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #334155; }
+    th { color: #94a3b8; font-weight: 500; }
+    td.size { white-space: nowrap; }
+    a { color: #38bdf8; text-decoration: none; word-break: break-all; }
+    a:hover { text-decoration: underline; }
+    button { padding: 6px 12px; border-radius: 6px; border: none; cursor: pointer; font-size: 12px; }
+    .btn-del { background: #7f1d1d; color: #fecaca; }
+    .btn-del:hover { background: #991b1b; }
+    .btn-save { background: #0369a1; color: #e0f2fe; padding: 8px 16px; font-size: 13px; }
+    .btn-save:hover { background: #075985; }
+    .btn-new-dir { background: #4b5563; color: #e5e7eb; padding: 8px 16px; font-size: 13px; }
+    .btn-new-dir:hover { background: #6b7280; }
+    .status { font-size: 13px; margin-top: 10px; }
+    .status.ok { color: #4ade80; }
+    .status.err { color: #f87171; }
+    .upload-item { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid #334155; font-size: 13px; }
+    .upload-item .bar-wrap { flex: 1; background: #0f172a; border-radius: 4px; height: 8px; overflow: hidden; }
+    .upload-item .bar { height: 100%; background: #38bdf8; width: 0; transition: width .2s; }
+    .upload-item .pct { width: 44px; text-align: right; color: #94a3b8; }
+    .empty { color: #475569; text-align: center; padding: 20px; }
+    .muted { color: #64748b; font-size: 12px; }
+    .row { display: flex; gap: 8px; }
+    .row input { flex: 1; }
+    .crumbs { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; font-size: 14px; }
+    .crumbs a { cursor: pointer; }
+    .crumbs .sep { color: #475569; }
+    .dir-row { cursor: pointer; }
+    .dir-row:hover td { color: #38bdf8; }
+    .folder-icon { margin-right: 6px; }
+    .actions { display: flex; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
+    .btn-upload { background: #0369a1; color: #e0f2fe; padding: 8px 16px; font-size: 13px; }
+    .btn-upload:hover { background: #075985; }
+    .btn-upload-dir { background: #065f46; color: #d1fae5; padding: 8px 16px; font-size: 13px; }
+    .btn-upload-dir:hover { background: #047857; }
+    .dl-count { color: #38bdf8; font-weight: 600; }
+    .badge { display: inline-block; padding: 1px 8px; border-radius: 10px; background: #0f172a; color: #94a3b8; font-size: 12px; margin-left: 8px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>文件管理<span class="badge" id="totalBadge"></span><button class="logout" onclick="logout()">退出登录</button></h1>
+
+    <div class="card">
+      <div class="actions">
+        <button class="btn-upload" onclick="pickFiles()">上传文件</button>
+        <button class="btn-upload-dir" onclick="pickFolder()">上传文件夹</button>
+        <button class="btn-new-dir" onclick="newDir()">新建文件夹</button>
+        <span class="muted" style="align-self:center">拖拽到下方区域也可上传</span>
+      </div>
+      <div id="dropzone">
+        <strong>拖拽文件/文件夹到此处上传</strong>
+        <span class="muted">将上传到当前目录: <span id="dzPath">/</span></span>
+      </div>
+      <input type="file" id="fileInput" multiple style="display:none" />
+      <input type="file" id="dirInput" webkitdirectory directory multiple style="display:none" />
+      <div id="uploads"></div>
+    </div>
+
+    <div class="card">
+      <div class="crumbs" id="crumbs"></div>
+      <table>
+        <thead>
+          <tr><th>名称</th><th>大小</th><th>下载次数</th><th>上传时间</th><th></th></tr>
+        </thead>
+        <tbody id="fileList"></tbody>
+      </table>
+      <div id="listStatus" class="muted" style="padding:10px"></div>
+    </div>
+  </div>
+
+  <script>
+    let current = decodeURIComponent(location.pathname).replace(/^\/+|\/+$/g, '')
+
+    function logout() {
+      fetch('/api/logout', { method: 'POST' }).then(() => { location.href = '/' })
+    }
+
+    function authHeaders() {
+      return {}
+    }
+
+    function goDir(dir) {
+      current = dir || ''
+      history.replaceState(null, '', '/' + current)
+      loadList()
+    }
+
+    const dz = document.getElementById('dropzone')
+    const fileInput = document.getElementById('fileInput')
+    const dirInput = document.getElementById('dirInput')
+    const uploadsEl = document.getElementById('uploads')
+
+    dz.addEventListener('click', () => fileInput.click())
+    dz.addEventListener('dragover', (e) => { e.preventDefault(); dz.classList.add('dragover') })
+    dz.addEventListener('dragleave', () => dz.classList.remove('dragover'))
+    dz.addEventListener('drop', (e) => {
+      e.preventDefault()
+      dz.classList.remove('dragover')
+      uploadItems(e.dataTransfer.items)
+    })
+    fileInput.addEventListener('change', () => {
+      uploadFiles(fileInput.files, current)
+      fileInput.value = ''
+    })
+    dirInput.addEventListener('change', () => {
+      uploadFiles(dirInput.files, current)
+      dirInput.value = ''
+    })
+
+    function pickFiles() { fileInput.click() }
+    function pickFolder() { dirInput.click() }
+
+    function newDir() {
+      const name = prompt('输入新文件夹名称:')
+      if (!name) return
+      const p = current ? current + '/' + name : name
+      fetch('/api/mkdir?path=' + encodeURIComponent(p), { method: 'POST', headers: authHeaders() })
+        .then((r) => r.json())
+        .then((d) => {
+          if (d.ok) {
+            setStatus('已创建: ' + d.path)
+            loadList()
+          } else {
+            setStatus(d.error || '创建失败', true)
+          }
+        })
+        .catch((e) => setStatus('创建失败: ' + e.message, true))
+    }
+
+    function fmtSize(n) {
+      if (n >= 1024 * 1024 * 1024) return (n / 1024 / 1024 / 1024).toFixed(2) + ' GB'
+      if (n >= 1024 * 1024) return (n / 1024 / 1024).toFixed(1) + ' MB'
+      if (n >= 1024) return (n / 1024).toFixed(1) + ' KB'
+      return n + ' B'
+    }
+
+    function uploadItems(items) {
+      const files = []
+      const scan = (item, relPath) => {
+        if (item.webkitGetAsEntry) {
+          const entry = item.webkitGetAsEntry()
+          if (entry.isFile) {
+            entry.file((f) => { f._rel = relPath ? relPath + '/' + f.name : f.name; files.push(f) })
+          } else if (entry.isDirectory) {
+            const reader = entry.createReader()
+            const readAll = () => {
+              reader.readEntries((entries) => {
+                if (!entries.length) return
+                entries.forEach((e) => scan({ webkitGetAsEntry: () => e }, relPath ? relPath + '/' + entry.name : entry.name))
+                readAll()
+              })
+            }
+            readAll()
+          }
+        } else if (item.getAsFile) {
+          const f = item.getAsFile()
+          if (f) { f._rel = relPath ? relPath + '/' + f.name : f.name; files.push(f) }
+        }
+      }
+      Array.from(items).forEach((it) => scan(it, current))
+      setTimeout(() => uploadFiles(files, ''), 50)
+    }
+
+    function uploadFiles(files, basePath) {
+      Array.from(files).forEach((file) => {
+        const rel = file._rel || file.name
+        const fullPath = basePath ? basePath + '/' + rel : rel
+        const item = document.createElement('div')
+        item.className = 'upload-item'
+        const nameEl = document.createElement('span')
+        nameEl.textContent = fullPath
+        const barWrap = document.createElement('div')
+        barWrap.className = 'bar-wrap'
+        const bar = document.createElement('div')
+        bar.className = 'bar'
+        barWrap.appendChild(bar)
+        const pct = document.createElement('span')
+        pct.className = 'pct'
+        pct.textContent = '0%'
+        item.append(nameEl, barWrap, pct)
+        uploadsEl.prepend(item)
+
+        const xhr = new XMLHttpRequest()
+        xhr.open('POST', '/api/upload?filename=' + encodeURIComponent(fullPath))
+        xhr.upload.onprogress = (e) => {
+          if (e.lengthComputable) {
+            const p = Math.round((e.loaded / e.total) * 100)
+            bar.style.width = p + '%'
+            pct.textContent = p + '%'
+          }
+        }
+        xhr.onload = () => {
+          let msg
+          try { msg = JSON.parse(xhr.responseText).error || '完成' } catch { msg = '完成' }
+          if (xhr.status === 200) {
+            bar.style.width = '100%'
+            pct.textContent = 'OK'
+            setTimeout(() => item.remove(), 1500)
+            loadList()
+          } else {
+            item.style.color = '#f87171'
+            pct.textContent = xhr.status
+            item.title = msg
+          }
+        }
+        xhr.onerror = () => { item.style.color = '#f87171'; pct.textContent = 'ERR' }
+        xhr.send(file)
+      })
+    }
+
+    function loadList() {
+      const tbody = document.getElementById('fileList')
+      fetch('/api/list?path=' + encodeURIComponent(current))
+        .then((r) => r.json())
+        .then((d) => {
+          document.getElementById('listStatus').textContent = (d.dirs.length + d.files.length) ? '' : '目录为空'
+          document.getElementById('dzPath').textContent = '/' + (d.current || '')
+          renderCrumbs(d.current)
+          const total = d.files.reduce((s, f) => s + (f.downloads || 0), 0)
+          document.getElementById('totalBadge').textContent = '总下载 ' + total
+          const rows = d.dirs.map((x) => {
+            return '<tr class="dir-row" onclick="goDir(\'' + (d.current ? d.current + '/' : '') + x.name + '\')">' +
+              '<td><span class="folder-icon">📁</span>' + x.name + '/</td>' +
+              '<td class="size">' + x.fileCount + ' 项</td><td>-</td><td>-</td>' +
+              '<td><button class="btn-del" onclick="event.stopPropagation();delFile(\'' + (d.current ? d.current + '/' : '') + x.name + '\')">删除</button></td></tr>'
+          })
+          const frows = d.files.map((f) => {
+            const rel = d.current ? d.current + '/' + f.name : f.name
+            const url = '/' + rel
+            return '<tr>' +
+              '<td><a href="' + url + '" target="_blank">' + f.name + '</a></td>' +
+              '<td class="size">' + fmtSize(f.size) + '</td>' +
+              '<td class="dl-count">' + (f.downloads || 0) + '</td>' +
+              '<td>' + (f.uploadedAt || '') + '</td>' +
+              '<td><button class="btn-del" onclick="delFile(\'' + rel + '\')">删除</button></td>' +
+              '</tr>'
+          })
+          tbody.innerHTML = rows.join('') + frows.join('')
+        })
+        .catch((e) => { document.getElementById('listStatus').textContent = '加载失败: ' + e.message })
+    }
+
+    function renderCrumbs(rel) {
+      const el = document.getElementById('crumbs')
+      const parts = rel ? rel.split('/') : []
+      let html = '<a onclick="goDir(\'\')">/</a>'
+      let acc = ''
+      parts.forEach((p) => {
+        acc = acc ? acc + '/' + p : p
+        html += '<span class="sep">/</span><a onclick="goDir(\'' + acc + '\')">' + p + '</a>'
+      })
+      el.innerHTML = html
+    }
+
+    function delFile(name) {
+      if (!confirm('删除 ' + name + ' ?')) return
+      fetch('/api/delete?filename=' + encodeURIComponent(name), { method: 'DELETE', headers: authHeaders() })
+        .then((r) => r.json())
+        .then((d) => {
+          if (d.ok) loadList()
+          else setStatus(d.error || '删除失败', true)
+        })
+    }
+
+    function setStatus(msg, isErr) {
+      let el = document.getElementById('listStatus')
+      if (!el) {
+        el = document.createElement('div')
+        el.id = 'listStatus'
+        document.body.appendChild(el)
+      }
+      el.textContent = msg
+      el.style.color = isErr ? '#f87171' : '#94a3b8'
+    }
+
+    loadList()
+  </script>
+</body>
+</html>

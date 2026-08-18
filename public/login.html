@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>登录 - 文件管理</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: #0f172a; color: #e2e8f0; min-height: 100vh; display: flex; align-items: center; justify-content: center; }
+    .login-box { background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 32px; width: 320px; }
+    h1 { font-size: 17px; margin-bottom: 20px; text-align: center; }
+    input[type="password"] { width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: #e2e8f0; font-size: 14px; margin-bottom: 14px; }
+    button { width: 100%; padding: 10px; border-radius: 8px; border: none; cursor: pointer; background: #0369a1; color: #e0f2fe; font-size: 14px; }
+    button:hover { background: #075985; }
+    .err { color: #f87171; font-size: 13px; margin-top: 10px; text-align: center; min-height: 18px; }
+  </style>
+</head>
+<body>
+  <div class="login-box">
+    <h1>文件管理</h1>
+    <input type="password" id="pass" placeholder="请输入管理密码" autocomplete="current-password" />
+    <button onclick="login()">登 录</button>
+    <div class="err" id="err"></div>
+  </div>
+  <script>
+    async function login() {
+      const pass = document.getElementById('pass').value
+      const err = document.getElementById('err')
+      err.textContent = ''
+      try {
+        const r = await fetch('/api/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ password: pass }),
+        })
+        const d = await r.json()
+        if (r.ok && d.ok) {
+          const target = location.pathname === '/' ? '/' : location.pathname
+          location.href = target
+        } else {
+          err.textContent = d.error || '登录失败'
+        }
+      } catch (e) {
+        err.textContent = '网络错误'
+      }
+    }
+    document.getElementById('pass').addEventListener('keydown', (e) => { if (e.key === 'Enter') login() })
+    document.getElementById('pass').focus()
+  </script>
+</body>
+</html>

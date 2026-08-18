@@ -1,0 +1,17 @@
+[Unit]
+Description=Update File Server (static + upload UI)
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/file-server
+ExecStart=/usr/bin/node server.js
+Restart=always
+RestartSec=3
+# Optional hardening
+NoNewPrivileges=true
+ProtectSystem=full
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

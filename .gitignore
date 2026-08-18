@@ -1,0 +1,5 @@
+node_modules/
+deploy/deploy-config.json
+meta.json
+config.json
+*.log
